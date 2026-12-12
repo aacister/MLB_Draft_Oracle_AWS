@@ -143,6 +143,21 @@ foreach ($n in $nats) {
 }
 foreach ($a in $eips) { Run "release $a" { aws ec2 release-address --allocation-id $a --region $r } }
 
+# ---------------------------------------------------------------- 7b. EC2 Instance Connect endpoints
+Say "-> EC2 Instance Connect endpoints"
+$eiceQuery = "InstanceConnectEndpoints[?State!='delete-complete'].InstanceConnectEndpointId"
+$eices = aws ec2 describe-instance-connect-endpoints --filters Name=vpc-id,Values=$vpc --region $r --query $eiceQuery --output text
+if ($eices) {
+  foreach ($id in ($eices -split "\s+")) {
+    if ($id) { aws ec2 delete-instance-connect-endpoint --instance-connect-endpoint-id $id --region $r --no-cli-pager | Out-Null }
+  }
+  for ($i = 0; $i -lt 20; $i++) {
+    $left = aws ec2 describe-instance-connect-endpoints --filters Name=vpc-id,Values=$vpc --region $r --query $eiceQuery --output text
+    if (-not $left) { break }
+    Start-Sleep -Seconds 15
+  }
+} else { Write-Host "   none" }
+
 # ---------------------------------------------------------------- 8. network
 Say "-> security group rules (so groups that reference each other can be deleted)"
 $groups = (aws ec2 describe-security-groups --filters Name=vpc-id,Values=$vpc --region $r --output json | ConvertFrom-Json).SecurityGroups
